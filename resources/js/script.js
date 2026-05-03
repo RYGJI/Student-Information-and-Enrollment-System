@@ -1,4 +1,8 @@
-var BASE_URL = '/enrollment/';
+var BASE_URL = '/Student-Information-And-Enrollment-System/';
+
+function esc(str) {
+  return String(str).replace(/'/g, "\\'");
+}
 
 function showTab(tab) {
   var tabNames = ['students', 'faculty', 'subjects', 'enrollment'];
@@ -24,7 +28,6 @@ function showTab(tab) {
   if (tab === 'enrollment') loadEnrollSelects();
 }
 
-
 function showMsg(id, type, text) {
   var box = document.getElementById(id);
   box.className = 'msg ' + type;
@@ -35,7 +38,6 @@ function showMsg(id, type, text) {
     box.style.display = 'none';
   }, 3000);
 }
-
 
 function ajax(url, data, callback) {
   var xhr = new XMLHttpRequest();
@@ -50,7 +52,12 @@ function ajax(url, data, callback) {
   xhr.onload = function() {
     if (xhr.status === 200) {
       try {
-        var result = JSON.parse(xhr.responseText);
+        var text = xhr.responseText;
+        var start = text.indexOf('[');
+        var start2 = text.indexOf('{');
+        if (start2 !== -1 && (start === -1 || start2 < start)) start = start2;
+        if (start > 0) text = text.substring(start);
+        var result = JSON.parse(text);
         callback(result);
       } catch (e) {
         console.error('Server returned invalid JSON. Raw PHP response below:');
@@ -72,27 +79,31 @@ function makeQuery(obj) {
   return parts.join('&');
 }
 
+function avatarSvg() {
+  return "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='38' height='38' viewBox='0 0 38 38'%3E%3Ccircle cx='19' cy='19' r='19' fill='%23ddd'/%3E%3Ccircle cx='19' cy='15' r='7' fill='%23aaa'/%3E%3Cellipse cx='19' cy='32' rx='11' ry='8' fill='%23aaa'/%3E%3C/svg%3E";
+}
+
 function loadStudents(search) {
   search = search || '';
   ajax(BASE_URL + 'views/crud.php?action=get_students&search=' + encodeURIComponent(search), null, function(data) {
     var tbody = document.getElementById('student-tbody');
-    tbody.innerHTML = '';
 
     if (data.length === 0) {
       tbody.innerHTML = '<tr class="empty-row"><td colspan="6">No students found.</td></tr>';
       return;
     }
 
+    var html = '';
     for (var i = 0; i < data.length; i++) {
       var s = data[i];
       var pic = s.profile_pic
         ? BASE_URL + 'public/images/' + s.profile_pic
-        : BASE_URL + 'public/images/default.jpg';
+        : avatarSvg();
 
-      tbody.innerHTML +=
+      html +=
         '<tr id="row-s-' + s.id + '">' +
         '<td>' + s.id + '</td>' +
-        '<td><img class="table-pic" src="' + pic + '" alt="pic"></td>' +
+        '<td><img class="table-pic" src="' + pic + '" alt="pic" onerror="this.onerror=null;this.src=\'' + avatarSvg() + '\'"></td>' +
         '<td>' + s.name + '</td>' +
         '<td>' + s.email + '</td>' +
         '<td>' + s.course + '</td>' +
@@ -102,6 +113,7 @@ function loadStudents(search) {
         '</td>' +
         '</tr>';
     }
+    tbody.innerHTML = html;
   });
 }
 
@@ -125,7 +137,10 @@ function addStudent() {
     xhr.open('POST', BASE_URL + 'views/crud.php', true);
     xhr.onload = function() {
       try {
-        var res = JSON.parse(xhr.responseText);
+        var text = xhr.responseText;
+        var start = text.indexOf('{');
+        if (start > 0) text = text.substring(start);
+        var res = JSON.parse(text);
         if (res.status === 'success') {
           saveStudentData(name, email, course, res.filename);
         } else {
@@ -197,18 +212,18 @@ function deleteStudent(id) {
 function loadFaculty() {
   ajax(BASE_URL + 'views/crud.php?action=get_faculty', null, function(data) {
     var tbody = document.getElementById('faculty-tbody');
-    tbody.innerHTML = '';
 
     if (data.length === 0) {
       tbody.innerHTML = '<tr class="empty-row"><td colspan="5">No faculty added yet.</td></tr>';
       return;
     }
 
+    var html = '';
     for (var i = 0; i < data.length; i++) {
       var f = data[i];
       var subjects = f.subject_count > 0 ? f.subject_count + ' subject(s)' : '-';
 
-      tbody.innerHTML +=
+      html +=
         '<tr id="row-f-' + f.id + '">' +
         '<td>' + f.id + '</td>' +
         '<td>' + f.name + '</td>' +
@@ -220,6 +235,7 @@ function loadFaculty() {
         '</td>' +
         '</tr>';
     }
+    tbody.innerHTML = html;
   });
 }
 
@@ -293,14 +309,13 @@ function loadSubjects(callback) {
     var tbody = document.getElementById('subject-tbody');
 
     if (tbody) {
-      tbody.innerHTML = '';
-
       if (data.length === 0) {
         tbody.innerHTML = '<tr class="empty-row"><td colspan="5">No subjects added yet.</td></tr>';
       } else {
+        var html = '';
         for (var i = 0; i < data.length; i++) {
           var s = data[i];
-          tbody.innerHTML +=
+          html +=
             '<tr id="row-sub-' + s.id + '">' +
             '<td>' + s.code + '</td>' +
             '<td>' + s.name + '</td>' +
@@ -312,6 +327,7 @@ function loadSubjects(callback) {
             '</td>' +
             '</tr>';
         }
+        tbody.innerHTML = html;
       }
     }
 
@@ -425,16 +441,16 @@ function enrollStudent() {
 function loadEnrollments() {
   ajax(BASE_URL + 'views/crud.php?action=get_enrollments', null, function(data) {
     var tbody = document.getElementById('enroll-tbody');
-    tbody.innerHTML = '';
 
     if (data.length === 0) {
       tbody.innerHTML = '<tr class="empty-row"><td colspan="7">No enrollments yet.</td></tr>';
       return;
     }
 
+    var html = '';
     for (var i = 0; i < data.length; i++) {
       var e = data[i];
-      tbody.innerHTML +=
+      html +=
         '<tr>' +
         '<td>' + (i + 1) + '</td>' +
         '<td>' + e.student_name + '</td>' +
@@ -445,6 +461,7 @@ function loadEnrollments() {
         '<td><button class="btn btn-delete" onclick="removeEnrollment(' + e.id + ')">Remove</button></td>' +
         '</tr>';
     }
+    tbody.innerHTML = html;
   });
 }
 

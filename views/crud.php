@@ -1,10 +1,12 @@
 <?php
+ob_start();
 include 'db.php';
+ob_clean();
 
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
 
 if ($action == 'upload_pic') {
-    $uploadDir = '../public/images/';
+    $uploadDir = __DIR__ . '/../public/images/';
 
     if (!is_dir($uploadDir)) {
         mkdir($uploadDir, 0777, true);
@@ -271,4 +273,3 @@ if ($action == 'remove_enrollment') {
     }
     exit;
 }
-?>
